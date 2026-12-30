@@ -6,7 +6,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Location;
 use App\Services\BarcodeService;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class BarcodeController extends Controller
 {
@@ -20,16 +19,8 @@ class BarcodeController extends Controller
     /**
      * Get current barcode for a location (for display on office screen).
      */
-    public function show(Request $request, Location $location): JsonResponse
+    public function show(Location $location): JsonResponse
     {
-        // Check if user has permission to display barcode
-        if (!$request->user()->can('barcode.display')) {
-            return response()->json([
-                'success' => false,
-                'error' => 'Unauthorized to display barcode',
-            ], 403);
-        }
-
         if (!$location->is_active) {
             return response()->json([
                 'success' => false,
@@ -48,19 +39,16 @@ class BarcodeController extends Controller
     /**
      * Get all active locations with their current barcodes.
      */
-    public function index(Request $request): JsonResponse
+    public function index(): JsonResponse
     {
-        if (!$request->user()->can('barcode.display')) {
-            return response()->json([
-                'success' => false,
-                'error' => 'Unauthorized',
-            ], 403);
-        }
-
         $locations = Location::where('is_active', true)->get();
 
         $barcodes = $locations->map(function ($location) {
-            return $this->barcodeService->getCachedBarcode($location);
+            return array_merge([
+                'id' => $location->id,
+                'code' => $location->code,
+                'name' => $location->name,
+            ], $this->barcodeService->getCachedBarcode($location));
         });
 
         return response()->json([

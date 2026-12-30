@@ -8,11 +8,16 @@ const api = axios.create({
     },
 })
 
-// Request interceptor to add auth token and handle FormData
+// Request interceptor to add auth token, device fingerprint header, and handle FormData
 api.interceptors.request.use((config) => {
     const token = localStorage.getItem('token')
     if (token) {
         config.headers.Authorization = `Bearer ${token}`
+    }
+
+    const deviceFingerprint = localStorage.getItem('device_fingerprint')
+    if (deviceFingerprint) {
+        config.headers['X-Device-Fingerprint'] = deviceFingerprint
     }
 
     // When sending FormData, let the browser set Content-Type automatically

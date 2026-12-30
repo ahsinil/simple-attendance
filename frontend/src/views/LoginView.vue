@@ -91,7 +91,15 @@ async function handleLogin() {
         </button>
       </form>
 
-
+      <div class="mt-6 pt-6 border-t border-gray-200 dark:border-dark-border">
+        <router-link
+          to="/barcode"
+          class="w-full py-2.5 px-4 rounded-lg border border-gray-300 dark:border-dark-border text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-dark-border/50 transition-colors flex items-center justify-center gap-2 text-sm font-medium"
+        >
+          <span class="material-symbols-outlined text-lg">qr_code_2</span>
+          <span>Display Barcode</span>
+        </router-link>
+      </div>
     </div>
   </div>
 </template>

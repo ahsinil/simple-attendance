@@ -108,7 +108,11 @@ export const useAuthStore = defineStore('auth', {
                 this.user = response.data.data
                 localStorage.setItem('user', JSON.stringify(this.user))
             } catch (error) {
-                this.logout()
+                // Only logout on authentication/authorization failure; keep cached session when offline
+                const status = error.response?.status
+                if (status === 401 || status === 403) {
+                    this.logout()
+                }
             }
         },
     },

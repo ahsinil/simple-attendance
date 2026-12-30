@@ -23,6 +23,13 @@ use Illuminate\Support\Facades\Route;
 
 Route::post('/login', [AuthController::class, 'login']);
 
+// Barcode (public, for display screens)
+Route::prefix('barcode')->group(function () {
+    Route::get('/info', [BarcodeController::class, 'info']);
+    Route::get('/locations', [BarcodeController::class, 'index']);
+    Route::get('/location/{location}', [BarcodeController::class, 'show']);
+});
+
 /*
 |--------------------------------------------------------------------------
 | Authenticated Routes
@@ -58,13 +65,6 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/my-schedules', [AttendanceController::class, 'mySchedules']);
         Route::get('/locations', [AttendanceController::class, 'locations']);
         Route::post('/{attendance}/overtime-reason', [AttendanceController::class, 'submitOvertimeReason']);
-    });
-
-    // Barcode (for display screens)
-    Route::prefix('barcode')->group(function () {
-        Route::get('/info', [BarcodeController::class, 'info']);
-        Route::get('/locations', [BarcodeController::class, 'index']);
-        Route::get('/location/{location}', [BarcodeController::class, 'show']);
     });
 
     // Leave Management (Employee)

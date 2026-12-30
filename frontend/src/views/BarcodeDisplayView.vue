@@ -1,11 +1,9 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue'
-import { useRouter } from 'vue-router'
-import { barcodeApi, attendanceApi } from '@/services/api'
+import { barcodeApi } from '@/services/api'
 import { useAuthStore } from '@/stores/auth'
 import QRCode from 'qrcode'
 
-const router = useRouter()
 const authStore = useAuthStore()
 
 const locations = ref([])
@@ -15,6 +13,16 @@ const loading = ref(true)
 const countdown = ref(0)
 const qrCodeUrl = ref('')
 const currentTime = ref(new Date().toLocaleTimeString())
+const currentDate = ref(formatDate(new Date()))
+
+function formatDate(date) {
+  return date.toLocaleDateString('id-ID', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
+}
 
 let refreshInterval = null
 let countdownInterval = null
@@ -25,7 +33,9 @@ onMounted(async () => {
   startAutoRefresh()
   // Update clock every second
   clockInterval = setInterval(() => {
-    currentTime.value = new Date().toLocaleTimeString()
+    const now = new Date()
+    currentTime.value = now.toLocaleTimeString()
+    currentDate.value = formatDate(now)
   }, 1000)
 })
 
@@ -36,7 +46,7 @@ onUnmounted(() => {
 
 async function fetchLocations() {
   try {
-    const response = await attendanceApi.locations()
+    const response = await barcodeApi.locations()
     locations.value = response.data.data
     if (locations.value.length > 0 && !selectedLocation.value) {
       selectedLocation.value = locations.value[0]
@@ -94,10 +104,7 @@ async function selectLocation(location) {
   await fetchBarcode()
 }
 
-async function handleLogout() {
-  await authStore.logout()
-  router.push('/login')
-}
+const dashboardRoute = computed(() => (authStore.isAdmin ? '/admin' : '/'))
 
 const countdownFormatted = computed(() => {
   const min = Math.floor(countdown.value / 60)
@@ -111,16 +118,29 @@ const countdownFormatted = computed(() => {
     <!-- Header -->
     <div class="max-w-2xl mx-auto">
       <div class="flex items-center justify-between mb-8">
-        <button 
-          @click="handleLogout" 
-          class="flex items-center gap-2 text-gray-400 hover:text-red-400 transition-colors"
-        >
-          <span class="material-symbols-outlined">logout</span>
-          Logout
-        </button>
-        <div class="text-right">
-          <p class="text-sm text-gray-400">Current Time</p>
-          <p class="text-xl font-mono">{{ currentTime }}</p>
+        <div class="flex items-center gap-3">
+          <div class="flex items-center justify-center w-11 h-11 bg-primary/10 rounded-xl">
+            <span class="material-symbols-outlined text-primary text-2xl">qr_code_2</span>
+          </div>
+          <div>
+            <h1 class="text-lg font-bold leading-tight">Attendance System</h1>
+            <p class="text-sm text-gray-400">{{ currentDate }}</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-4">
+          <div class="text-right">
+            <p class="text-sm text-gray-400">Current Time</p>
+            <p class="text-xl font-mono">{{ currentTime }}</p>
+          </div>
+          <router-link
+            v-if="authStore.isAuthenticated"
+            :to="dashboardRoute"
+            title="Kembali ke Dashboard"
+            class="flex items-center gap-1.5 text-gray-400 hover:text-primary transition-colors pl-4 border-l border-dark-border"
+          >
+            <span class="material-symbols-outlined">dashboard</span>
+            <span class="hidden sm:inline text-sm">Dashboard</span>
+          </router-link>
         </div>
       </div>
 

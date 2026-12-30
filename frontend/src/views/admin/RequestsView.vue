@@ -134,6 +134,16 @@ function formatTime(iso) {
     minute: '2-digit'
   })
 }
+
+function formatDistance(meters) {
+  if (meters == null || Number.isNaN(Number(meters))) return ''
+  const m = Math.round(Number(meters))
+  return m >= 1000 ? `${(m / 1000).toFixed(2)}km` : `${m}m`
+}
+
+function getMapsUrl(lat, lng) {
+  return `https://www.google.com/maps?q=${lat},${lng}`
+}
 </script>
 
 <template>
@@ -182,12 +192,31 @@ function formatTime(iso) {
                   <span class="text-xs px-2 py-0.5 rounded-full bg-gray-100 dark:bg-dark-border text-gray-600 dark:text-gray-400">
                     {{ request.check_type === 'IN' ? $t('app.historyView.checkIn') : $t('app.historyView.checkOut') }}
                   </span>
+                  <span
+                    v-if="request.failure_reason === 'OFFLINE_SUBMISSION'"
+                    class="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300"
+                  >
+                    {{ $t('admin.requestsView.submittedOffline') }}
+                  </span>
                 </div>
                 <p class="text-sm text-gray-500">
                   {{ $t('admin.requestsView.requestedFor', { time: formatDateTime(request.request_time), location: request.location?.name }) }}
                 </p>
                 <p class="text-xs text-gray-400 mt-0.5">
                   {{ $t('admin.requestsView.submitted', { time: formatDateTime(request.created_at) }) }}
+                </p>
+                <p v-if="request.gps_lat != null && request.gps_lng != null" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5 flex flex-wrap items-center gap-1.5">
+                  <span class="material-symbols-outlined text-xs text-primary">location_on</span>
+                  <a
+                    :href="getMapsUrl(request.gps_lat, request.gps_lng)"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-primary hover:underline"
+                  >
+                    {{ Number(request.gps_lat).toFixed(5) }}, {{ Number(request.gps_lng).toFixed(5) }}
+                  </a>
+                  <span v-if="request.distance_m != null">• {{ formatDistance(request.distance_m) }}</span>
+                  <span v-if="request.gps_accuracy_m != null">(±{{ Math.round(request.gps_accuracy_m) }}m)</span>
                 </p>
                 <p class="text-sm text-gray-600 dark:text-gray-400 mt-1 break-words">{{ request.reason }}</p>
               </div>

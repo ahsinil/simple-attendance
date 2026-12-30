@@ -14,7 +14,7 @@ class DeviceService
      */
     public function isDeviceRegistrationEnabled(): bool
     {
-        return AppSetting::get('device_registration_enabled', false);
+        return filter_var(AppSetting::get('device_registration_enabled', false), FILTER_VALIDATE_BOOLEAN);
     }
 
     /**
@@ -22,7 +22,7 @@ class DeviceService
      */
     public function getMaxDevicesPerUser(): int
     {
-        return AppSetting::get('max_devices_per_user', 2);
+        return (int) AppSetting::get('max_devices_per_user', 2);
     }
 
     /**
@@ -142,6 +142,15 @@ class DeviceService
         ?string $deviceName = null,
         bool $autoApprove = false
     ): Device {
+        // Prevent device sharing across different employees
+        $ownedByOther = Device::where('device_fingerprint', $fingerprint)
+            ->where('user_id', '!=', $user->id)
+            ->exists();
+
+        if ($ownedByOther) {
+            throw new \Exception('This device is already registered to another employee');
+        }
+
         // Check if device already exists
         $existing = Device::where('user_id', $user->id)
             ->where('device_fingerprint', $fingerprint)
@@ -193,6 +202,25 @@ class DeviceService
         // If device registration is not enabled, always pass
         if (!$this->isDeviceRegistrationEnabled()) {
             return ['valid' => true, 'device_id' => $fingerprint];
+        }
+
+        if (empty($fingerprint)) {
+            return [
+                'valid' => false,
+                'error' => 'Device identification is required. Please refresh and try again.',
+            ];
+        }
+
+        // Prevent device sharing across different employees
+        $ownedByOther = Device::where('device_fingerprint', $fingerprint)
+            ->where('user_id', '!=', $user->id)
+            ->exists();
+
+        if ($ownedByOther) {
+            return [
+                'valid' => false,
+                'error' => 'This device is already registered to another employee',
+            ];
         }
 
         $device = Device::where('user_id', $user->id)
@@ -256,6 +284,25 @@ class DeviceService
         // If device registration is not enabled, always pass
         if (!$this->isDeviceRegistrationEnabled()) {
             return ['valid' => true, 'device_id' => $fingerprint];
+        }
+
+        if (empty($fingerprint)) {
+            return [
+                'valid' => false,
+                'error' => 'Device identification is required. Please refresh and try again.',
+            ];
+        }
+
+        // Prevent device sharing across different employees
+        $ownedByOther = Device::where('device_fingerprint', $fingerprint)
+            ->where('user_id', '!=', $user->id)
+            ->exists();
+
+        if ($ownedByOther) {
+            return [
+                'valid' => false,
+                'error' => 'This device is already registered to another employee',
+            ];
         }
 
         $device = Device::where('user_id', $user->id)

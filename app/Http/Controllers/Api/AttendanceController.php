@@ -66,16 +66,23 @@ class AttendanceController extends Controller
             ], 403);
         }
 
-        // Auto-register and validate device if fingerprint is provided
-        $deviceFingerprint = $request->input('device_fingerprint');
-        if ($deviceFingerprint) {
+        // Enforce device lock when enabled (never bypass if fingerprint is missing)
+        $deviceFingerprint = $request->input('device_fingerprint') ?: $request->header('X-Device-Fingerprint');
+        if ($this->deviceService->isDeviceRegistrationEnabled()) {
+            if (!$deviceFingerprint) {
+                return response()->json([
+                    'success' => false,
+                    'error' => 'Device identification is required. Please refresh and try again.',
+                ], 400);
+            }
+
             $deviceInfo = $this->deviceService->getDeviceInfo($request);
             $deviceResult = $this->deviceService->registerOrValidateDevice(
                 $user,
                 $deviceFingerprint,
                 $deviceInfo
             );
-            
+
             if (!$deviceResult['valid']) {
                 return response()->json([
                     'success' => false,
@@ -222,6 +229,11 @@ class AttendanceController extends Controller
      */
     public function manualRequest(Request $request): JsonResponse
     {
+        $requireRequestPhoto = filter_var(
+            \App\Models\AppSetting::get('require_request_photo', false),
+            FILTER_VALIDATE_BOOLEAN
+        );
+
         $request->validate([
             'location_id' => 'required|exists:locations,id',
             'check_type' => 'required|in:IN,OUT',
@@ -230,8 +242,12 @@ class AttendanceController extends Controller
             'gps_lat' => 'nullable|numeric|between:-90,90',
             'gps_lng' => 'nullable|numeric|between:-180,180',
             'gps_accuracy' => 'nullable|numeric|min:0',
-            'photo' => 'nullable|image|max:5120', // 5MB max
+            'photo' => ($requireRequestPhoto ? 'required' : 'nullable') . '|image|max:5120', // 5MB max
             'failure_reason' => 'nullable|string|max:255',
+            'device_fingerprint' => 'nullable|string|max:64',
+            'screen_resolution' => 'nullable|string|max:20',
+            'timezone' => 'nullable|string|max:50',
+            'canvas_fingerprint' => 'nullable|string',
         ]);
 
         $user = $request->user();
@@ -251,6 +267,31 @@ class AttendanceController extends Controller
                 'success' => false,
                 'error' => 'Unauthorized to make manual requests',
             ], 403);
+        }
+
+        // Enforce device lock on manual attendance requests when enabled
+        $deviceFingerprint = $request->input('device_fingerprint') ?: $request->header('X-Device-Fingerprint');
+        if ($this->deviceService->isDeviceRegistrationEnabled()) {
+            if (!$deviceFingerprint) {
+                return response()->json([
+                    'success' => false,
+                    'error' => 'Device identification is required. Please refresh and try again.',
+                ], 400);
+            }
+
+            $deviceInfo = $this->deviceService->getDeviceInfo($request);
+            $deviceResult = $this->deviceService->registerOrValidateDevice(
+                $user,
+                $deviceFingerprint,
+                $deviceInfo
+            );
+
+            if (!$deviceResult['valid']) {
+                return response()->json([
+                    'success' => false,
+                    'error' => $deviceResult['error'],
+                ], 400);
+            }
         }
 
         // Handle photo upload

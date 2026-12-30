@@ -78,6 +78,7 @@ class AuthController extends Controller
                 'user' => array_merge($this->formatUser($user), [
                     'settings' => [
                         'attendance_method' => \App\Models\AppSetting::get('attendance_method', 'barcode'),
+                        'require_request_photo' => filter_var(\App\Models\AppSetting::get('require_request_photo', false), FILTER_VALIDATE_BOOLEAN),
                     ]
                 ]),
                 'token' => $token,
@@ -125,6 +126,7 @@ class AuthController extends Controller
             'data' => array_merge($this->formatUser($user), [
                 'settings' => [
                     'attendance_method' => \App\Models\AppSetting::get('attendance_method', 'barcode'),
+                    'require_request_photo' => filter_var(\App\Models\AppSetting::get('require_request_photo', false), FILTER_VALIDATE_BOOLEAN),
                 ]
             ]),
         ]);
@@ -237,8 +239,10 @@ class AuthController extends Controller
         $deviceService = app(\App\Services\DeviceService::class);
         $devices = $deviceService->getUserDevices($request->user());
 
-        // Get device fingerprint from current request for comparison
-        $currentFingerprint = $deviceService->generateFingerprint($request);
+        // Get device fingerprint from header/query (matches frontend hash) with server fallback
+        $currentFingerprint = $request->header('X-Device-Fingerprint')
+            ?? $request->query('device_fingerprint')
+            ?? $deviceService->generateFingerprint($request);
 
         $formattedDevices = $devices->map(function ($device) use ($currentFingerprint) {
             $deviceInfo = $device->device_info ?? [];
@@ -273,6 +277,7 @@ class AuthController extends Controller
     {
         $request->validate([
             'device_name' => 'nullable|string|max:100',
+            'device_fingerprint' => 'nullable|string|max:64',
             'screen_resolution' => 'nullable|string|max:20',
             'timezone' => 'nullable|string|max:50',
             'canvas_fingerprint' => 'nullable|string',
@@ -289,7 +294,9 @@ class AuthController extends Controller
         }
 
         $user = $request->user();
-        $fingerprint = $deviceService->generateFingerprint($request);
+        $fingerprint = $request->input('device_fingerprint')
+            ?: $request->header('X-Device-Fingerprint')
+            ?: $deviceService->generateFingerprint($request);
         $deviceInfo = $deviceService->getDeviceInfo($request);
 
         try {

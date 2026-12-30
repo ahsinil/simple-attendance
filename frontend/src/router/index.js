@@ -160,7 +160,6 @@ const routes = [
         path: '/barcode',
         name: 'BarcodeDisplay',
         component: () => import('@/views/BarcodeDisplayView.vue'),
-        meta: { requiresAuth: true },
     },
     {
         path: '/:pathMatch(.*)*',
@@ -235,13 +234,6 @@ router.beforeEach((to, from, next) => {
     // Restrict display_screen role to only barcode page
     if (isDisplayScreen && to.name !== 'BarcodeDisplay' && to.name !== 'Login') {
         next({ name: 'BarcodeDisplay' })
-        return
-    }
-
-    // Restrict barcode page to display_screen role OR users with barcode.display permission OR admins
-    if (to.name === 'BarcodeDisplay' && !isDisplayScreen && !hasPermission('barcode.display')) {
-        const firstAccessible = findFirstAccessibleRoute(userPermissions)
-        next({ name: firstAccessible })
         return
     }
 
